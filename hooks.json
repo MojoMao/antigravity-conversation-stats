@@ -1,0 +1,11 @@
+{
+  "conversation-stats-summary": {
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/post_invocation_hook.ps1",
+        "timeout": 10
+      }
+    ]
+  }
+}

@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>对话统计</title>
+<style>
+  :root {
+    --bg: var(--color-background-primary, #0f172a);
+    --bg-card: var(--color-background-secondary, #1e293b);
+    --bg-hover: var(--color-background-tertiary, #334155);
+    --text: var(--color-text-primary, #f8fafc);
+    --text-muted: var(--color-text-secondary, #94a3b8);
+    --border: var(--color-border-primary, rgba(148, 163, 184, 0.2));
+    --font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    --c-model: #3b82f6;
+    --c-tool: #f59e0b;
+    --c-in: #6366f1;
+    --c-cache: #10b981;
+    --c-out: #ec4899;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 14px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    gap: 8px;
+  }
+  .title-wrap h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .subtitle {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    word-break: break-all;
+  }
+  button.btn {
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  button.btn:hover { background: var(--bg-hover); }
+  button.btn:disabled { opacity: 0.5; cursor: wait; }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    min-width: 0;
+  }
+  .kpi-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .kpi-val {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+  .mini-bar {
+    display: flex;
+    height: 6px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(148,163,184,0.18);
+    margin-top: 6px;
+  }
+  .mini-bar > div { height: 100%; }
+
+  .charts {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .chart-title {
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .legend {
+    display: flex;
+    gap: 10px;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+  .dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+  .chart-scroll {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  }
+  .chart-scroll::-webkit-scrollbar {
+    height: 6px;
+  }
+  .chart-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .chart-scroll::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 999px;
+  }
+  .chart-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.55);
+  }
+  svg.chart {
+    display: block;
+    flex-shrink: 0;
+    overflow: visible;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  th, td {
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  th {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  td.preview {
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .empty {
+    text-align: center;
+    padding: 28px 12px;
+    color: var(--text-muted);
+  }
+  .alert-banner {
+    border: 1px solid var(--border);
+    border-left-width: 4px;
+    border-radius: 8px;
+    padding: 9px 12px;
+    margin-bottom: 10px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .alert-warning {
+    border-color: rgba(245, 158, 11, 0.55);
+    border-left-color: #f59e0b;
+    background: rgba(245, 158, 11, 0.14);
+  }
+  .alert-critical {
+    border-color: rgba(239, 68, 68, 0.6);
+    border-left-color: #ef4444;
+    background: rgba(239, 68, 68, 0.15);
+  }
+  .alert-banner code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(148, 163, 184, 0.22);
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="title-wrap">
+      <h1>当前对话耗时与 Token 统计</h1>
+      <div class="subtitle" id="convSub">正在连接数据...</div>
+    </div>
+    <button class="btn" id="refreshBtn" type="button">刷新</button>
+  </div>
+
+  <div id="content">
+    <div class="empty">正在加载当前对话统计...</div>
+  </div>
+
+<script>
+(function () {
+  let reqId = 1;
+  const pending = new Map();
+  let currentConvId = "";
+
+  function applyTheme(ctx) {
+    if (!ctx) return;
+    if (ctx.theme) {
+      document.documentElement.dataset.theme = ctx.theme;
+      if (ctx.theme === "light") {
+        document.documentElement.style.setProperty("--bg", "var(--color-background-primary, #ffffff)");
+        document.documentElement.style.setProperty("--bg-card", "var(--color-background-secondary, #f8fafc)");
+        document.documentElement.style.setProperty("--bg-hover", "var(--color-background-tertiary, #e2e8f0)");
+        document.documentElement.style.setProperty("--text", "var(--color-text-primary, #0f172a)");
+        document.documentElement.style.setProperty("--text-muted", "var(--color-text-secondary, #64748b)");
+      }
+    }
+    const vars = ctx.styles && ctx.styles.variables;
+    if (vars && typeof vars === "object") {
+      for (const [k, v] of Object.entries(vars)) {
+        if (typeof v === "string") document.documentElement.style.setProperty(k, v);
+      }
+    }
+  }
+
+  function sendRpc(method, params) {
+    const id = reqId++;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      window.parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+      setTimeout(() => {
+        if (pending.has(id)) {
+          pending.delete(id);
+          reject(new Error("RPC timeout: " + method));
+        }
+      }, 10000);
+    });
+  }
+
+  function sendNotify(method, params) {
+    window.parent.postMessage({ jsonrpc: "2.0", method, params }, "*");
+  }
+
+  function fmtSec(s) {
+    const n = Number(s) || 0;
+    if (n < 60) return n.toFixed(1) + "s";
+    const m = Math.floor(n / 60);
+    const rem = n - m * 60;
+    return m + "m " + rem.toFixed(0) + "s";
+  }
+
+  function fmtTok(n) {
+    const v = Number(n) || 0;
+    if (v >= 1000000) return (v / 1000000).toFixed(2) + "M";
+    if (v >= 1000) return (v / 1000).toFixed(1) + "k";
+    return String(v);
+  }
+
+  function esc(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  const CHART_CFG = { h: 128, padL: 8, padR: 8, padT: 10, padB: 20, barW: 24, barGap: 8 };
+  function calcChartWidth(count) {
+    return CHART_CFG.padL + CHART_CFG.padR + count * CHART_CFG.barW + Math.max(0, count - 1) * CHART_CFG.barGap;
+  }
+
+  function renderTokenSvg(turns) {
+    if (!turns.length) return '<div class="empty">暂无轮次数据</div>';
+    const { h, padL, padT, padB, barW, barGap } = CHART_CFG;
+    const w = calcChartWidth(turns.length);
+    const plotH = h - padT - padB;
+    const maxTok = Math.max(1, ...turns.map(t => t.total_tokens || 0));
+
+    let bars = "";
+    turns.forEach((t, i) => {
+      const x = padL + i * (barW + barGap);
+      const inH = ((t.input_tokens || 0) / maxTok) * plotH;
+      const cacheH = ((t.cache_read_tokens || 0) / maxTok) * plotH;
+      const outH = ((t.output_tokens || 0) / maxTok) * plotH;
+      let y = padT + plotH;
+
+      y -= cacheH;
+      bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${cacheH.toFixed(1)}" fill="var(--c-cache)"><title>轮次 #${t.turn_index} Cache: ${fmtTok(t.cache_read_tokens)}</title></rect>`;
+      y -= inH;
+      bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${inH.toFixed(1)}" fill="var(--c-in)"><title>轮次 #${t.turn_index} Input: ${fmtTok(t.input_tokens)}</title></rect>`;
+      y -= outH;
+      bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${outH.toFixed(1)}" fill="var(--c-out)"><title>轮次 #${t.turn_index} Output: ${fmtTok(t.output_tokens)}</title></rect>`;
+
+      bars += `<text x="${(x + barW / 2).toFixed(1)}" y="${h - 5}" text-anchor="middle" font-size="10" font-family="var(--font)" fill="var(--text-muted)">#${t.turn_index}</text>`;
+    });
+
+    return `<div class="chart-scroll" data-chart-sync="true"><svg class="chart" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${bars}</svg></div>`;
+  }
+
+  function renderDurationSvg(turns) {
+    if (!turns.length) return '<div class="empty">暂无轮次数据</div>';
+    const { h, padL, padT, padB, barW, barGap } = CHART_CFG;
+    const w = calcChartWidth(turns.length);
+    const plotH = h - padT - padB;
+    const maxSec = Math.max(1, ...turns.map(t => t.total_sec || 0));
+    const maxCum = Math.max(1, ...turns.map(t => t.cum_total_sec || 0));
+
+    let bars = "";
+    const pts = [];
+    turns.forEach((t, i) => {
+      const x = padL + i * (barW + barGap);
+      const mH = ((t.model_sec || 0) / maxSec) * plotH;
+      const tH = ((t.tool_sec || 0) / maxSec) * plotH;
+      let y = padT + plotH;
+
+      y -= mH;
+      bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${mH.toFixed(1)}" fill="var(--c-model)"><title>轮次 #${t.turn_index} 模型: ${fmtSec(t.model_sec)}</title></rect>`;
+      y -= tH;
+      bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${tH.toFixed(1)}" fill="var(--c-tool)"><title>轮次 #${t.turn_index} 工具: ${fmtSec(t.tool_sec)}</title></rect>`;
+
+      const cx = x + barW / 2;
+      const cy = padT + plotH - ((t.cum_total_sec || 0) / maxCum) * plotH;
+      pts.push(`${cx.toFixed(1)},${cy.toFixed(1)}`);
+
+      bars += `<text x="${cx.toFixed(1)}" y="${h - 5}" text-anchor="middle" font-size="10" font-family="var(--font)" fill="var(--text-muted)">#${t.turn_index}</text>`;
+    });
+
+    const line = pts.length > 1
+      ? `<polyline fill="none" stroke="var(--text)" stroke-width="1.5" stroke-opacity="0.7" points="${pts.join(" ")}" />`
+      : "";
+
+    return `<div class="chart-scroll" data-chart-sync="true"><svg class="chart" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${bars}${line}</svg></div>`;
+  }
+
+  function bindChartScrollSync(root) {
+    const scrollers = Array.from(root.querySelectorAll(".chart-scroll[data-chart-sync]"));
+    if (!scrollers.length) return;
+    let syncing = false;
+    scrollers.forEach(el => {
+      el.addEventListener("scroll", () => {
+        if (syncing) return;
+        syncing = true;
+        const left = el.scrollLeft;
+        scrollers.forEach(other => {
+          if (other !== el) other.scrollLeft = left;
+        });
+        syncing = false;
+      }, { passive: true });
+    });
+    requestAnimationFrame(() => {
+      syncing = true;
+      scrollers.forEach(el => {
+        const maxLeft = Math.max(0, el.scrollWidth - el.clientWidth);
+        el.scrollLeft = maxLeft;
+      });
+      syncing = false;
+    });
+  }
+
+  function renderData(data) {
+    const sub = document.getElementById("convSub");
+    const root = document.getElementById("content");
+    if (!data || !data.found) {
+      sub.textContent = "未找到对话日志";
+      root.innerHTML = '<div class="empty">当前对话暂无可用的 transcript.jsonl 数据。</div>';
+      return;
+    }
+
+    currentConvId = data.conversation_id || "";
+    sub.textContent = currentConvId ? ("对话 ID: " + currentConvId) : "当前对话";
+
+    const c = data.cumulative || {};
+    const turns = Array.isArray(data.turns) ? data.turns : [];
+    const alert = data.context_alert || { level: "none", current_context_tokens: 0 };
+    const totalSec = Number(c.total_sec) || 0;
+    const modelPct = totalSec > 0 ? ((c.model_sec / totalSec) * 100).toFixed(1) : "0.0";
+    const toolPct = totalSec > 0 ? ((c.tool_sec / totalSec) * 100).toFixed(1) : "0.0";
+
+    let alertHtml = "";
+    if (alert.level === "critical") {
+      alertHtml = `<div class="alert-banner alert-critical">🔴 <strong>上下文过高（${fmtTok(alert.current_context_tokens)}）</strong>：已接近高损耗区，建议立即运行 <code>/compact</code> 或开启新对话。</div>`;
+    } else if (alert.level === "warning") {
+      alertHtml = `<div class="alert-banner alert-warning">🟡 <strong>上下文较高（${fmtTok(alert.current_context_tokens)}）</strong>：建议运行 <code>/compact</code> 压缩上下文，以保持响应速度与质量。</div>`;
+    }
+
+    const rowsHtml = turns.slice().reverse().map(t => `
+      <tr>
+        <td>#${t.turn_index}</td>
+        <td class="preview" title="${esc(t.preview)}">${esc(t.preview)}</td>
+        <td class="num">${fmtSec(t.total_sec)}</td>
+        <td class="num"><strong>${fmtTok(t.total_tokens)}</strong></td>
+        <td class="num">${fmtSec(t.model_sec)} / ${fmtSec(t.tool_sec)}</td>
+        <td class="num">${fmtTok(t.input_tokens)}</td>
+        <td class="num">${fmtTok(t.cache_read_tokens)} (${t.cache_hit_rate}%)</td>
+        <td class="num">${fmtTok(t.output_tokens)}</td>
+      </tr>
+    `).join("");
+
+    root.innerHTML = `
+      ${alertHtml}
+      <div class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label">对话总耗时</div>
+          <div class="kpi-val">${fmtSec(c.total_sec)}</div>
+          <div class="kpi-sub">模型 ${fmtSec(c.model_sec)} (${modelPct}%) · 工具 ${fmtSec(c.tool_sec)} (${toolPct}%)</div>
+          <div class="mini-bar">
+            <div style="width:${modelPct}%;background:var(--c-model)"></div>
+            <div style="width:${toolPct}%;background:var(--c-tool)"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Token 总计</div>
+          <div class="kpi-val">${fmtTok(c.total_tokens)}</div>
+          <div class="kpi-sub">当前上下文 ${fmtTok(alert.current_context_tokens)} · In ${fmtTok(c.input_tokens)} · Cache ${fmtTok(c.cache_read_tokens)} · Out ${fmtTok(c.output_tokens)}</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">缓存命中率</div>
+          <div class="kpi-val">${c.cache_hit_rate}%</div>
+          <div class="kpi-sub">Cache Read / (Input + Cache)</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">对话轮次</div>
+          <div class="kpi-val">${data.turn_count || 0}</div>
+          <div class="kpi-sub">最近一轮耗时 ${turns.length ? fmtSec(turns[turns.length - 1].total_sec) : "-"}</div>
+        </div>
+      </div>
+
+      <div class="charts">
+        <div class="card">
+          <div class="chart-title">
+            <span>逐轮 Token 构成</span>
+            <span class="legend">
+              <span><i class="dot" style="background:var(--c-in)"></i>Input</span>
+              <span><i class="dot" style="background:var(--c-cache)"></i>Cache</span>
+              <span><i class="dot" style="background:var(--c-out)"></i>Output</span>
+            </span>
+          </div>
+          ${renderTokenSvg(turns)}
+        </div>
+        <div class="card">
+          <div class="chart-title">
+            <span>逐轮耗时拆分与累计趋势</span>
+            <span class="legend">
+              <span><i class="dot" style="background:var(--c-model)"></i>模型</span>
+              <span><i class="dot" style="background:var(--c-tool)"></i>工具</span>
+              <span>— 累计耗时</span>
+            </span>
+          </div>
+          ${renderDurationSvg(turns)}
+        </div>
+      </div>
+
+      <div class="card table-wrap">
+        <div class="chart-title"><span>逐轮明细（最新在前）</span></div>
+        <table>
+          <thead>
+            <tr>
+              <th>轮次</th>
+              <th>提问摘要</th>
+              <th class="num">总耗时</th>
+              <th class="num">Token</th>
+              <th class="num">模型 / 工具</th>
+              <th class="num">Input</th>
+              <th class="num">Cache Read</th>
+              <th class="num">Output</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml || '<tr><td colspan="8" class="empty">暂无数据</td></tr>'}</tbody>
+        </table>
+      </div>
+    `;
+    bindChartScrollSync(root);
+  }
+
+  window.addEventListener("message", (event) => {
+    const msg = event.data;
+    if (!msg || typeof msg !== "object") return;
+
+    if (msg.id !== undefined && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) reject(msg.error);
+      else resolve(msg.result);
+      return;
+    }
+
+    if (msg.method === "ui/notifications/tool-result" && msg.params) {
+      if (msg.params.structuredContent) {
+        renderData(msg.params.structuredContent);
+      }
+    } else if (msg.method === "ui/notifications/host-context-changed" && msg.params) {
+      applyTheme(msg.params);
+    }
+  });
+
+  async function refreshStats() {
+    const btn = document.getElementById("refreshBtn");
+    btn.disabled = true;
+    try {
+      const args = currentConvId ? { conversation_id: currentConvId } : {};
+      const res = await sendRpc("tools/call", { name: "get_data", arguments: args });
+      if (res && res.structuredContent) {
+        renderData(res.structuredContent);
+      }
+    } catch (e) {
+      document.getElementById("convSub").textContent = "刷新失败: " + (e.message || e);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  document.getElementById("refreshBtn").addEventListener("click", refreshStats);
+
+  (async function init() {
+    try {
+      const initRes = await sendRpc("ui/initialize", {
+        protocolVersion: "2026-01-26",
+        appInfo: { name: "conversation-stats", version: "1.0.0" },
+        appCapabilities: {}
+      });
+      if (initRes && initRes.hostContext) {
+        applyTheme(initRes.hostContext);
+      }
+      sendNotify("ui/notifications/initialized", {});
+      // Also proactively fetch current stats in case tool-result arrived before or is empty
+      await refreshStats();
+    } catch (e) {
+      document.getElementById("convSub").textContent = "初始化失败: " + (e.message || e);
+    }
+  })();
+})();
+</script>
+</body>
+</html>

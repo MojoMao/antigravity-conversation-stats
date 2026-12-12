@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "stats": {
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${PLUGIN_ROOT}/bin/mcp_server.ps1"
+      ]
+    }
+  }
+}

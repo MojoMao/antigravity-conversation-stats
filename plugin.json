@@ -1,0 +1,12 @@
+{
+  "name": "conversation-stats",
+  "displayName": "对话耗时与 Token 统计",
+  "description": "统计 Antigravity 每次对话的耗时拆分（模型 vs 工具）与 Token 明细（Input / Output / Cache Read 与命中率），支持聊天内可折叠摘要条与当前对话侧边栏仪表盘。",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开当前对话统计面板",
+    "查看本轮和累计耗时与 Token 消耗",
+    "分析当前对话各轮次的缓存命中率"
+  ]
+}
